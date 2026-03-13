@@ -1,0 +1,27 @@
+{
+  "name": "nullcomms",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "vite": "^8.0.0"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react-swc": "^4.3.0",
+    "buffer": "^6.0.3",
+    "framer-motion": "^12.36.0",
+    "gun": "^0.2020.1241",
+    "idb-keyval": "^6.2.2",
+    "lucide-react": "^0.577.0",
+    "openpgp": "^6.3.0",
+    "process": "^0.11.10",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  }
+}

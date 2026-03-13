@@ -1,0 +1,114 @@
+:root {
+  /* System Colors - iOS Inspired */
+  --system-blue: hsl(210, 100%, 50%);
+  --system-red: hsl(0, 100%, 50%);
+  --system-green: hsl(120, 100%, 40%);
+  --system-gray: hsl(240, 5%, 64%);
+  --system-light-gray: hsl(240, 10%, 96%);
+  
+  --bg-primary: hsl(0, 0%, 100%);
+  --bg-secondary: hsl(240, 10%, 98%);
+  --text-primary: hsl(0, 0%, 0%);
+  --text-secondary: hsl(0, 0%, 40%);
+  
+  --radius-ios: 12px;
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.3);
+  --glass-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+  --glass-blur: blur(10px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg-primary: hsl(0, 0%, 5%);
+    --bg-secondary: hsl(240, 5%, 10%);
+    --text-primary: hsl(0, 0%, 100%);
+    --text-secondary: hsl(0, 0%, 70%);
+    --glass-bg: rgba(25, 25, 25, 0.7);
+    --glass-border: rgba(255, 255, 255, 0.1);
+  }
+}
+
+[data-theme='dark'] {
+  --bg-primary: hsl(0, 0%, 5%);
+  --bg-secondary: hsl(240, 5%, 10%);
+  --text-primary: hsl(0, 0%, 100%);
+  --text-secondary: hsl(0, 0%, 70%);
+  --glass-bg: rgba(25, 25, 25, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme='light'] {
+  --bg-primary: hsl(0, 0%, 100%);
+  --bg-secondary: hsl(240, 10%, 98%);
+  --text-primary: hsl(0, 0%, 0%);
+  --text-secondary: hsl(0, 0%, 40%);
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(255, 255, 255, 0.3);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+input, button {
+  font-family: inherit;
+}
+
+.ios-glass {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.ios-card {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-ios);
+  padding: 1rem;
+}
+
+.ios-btn-primary {
+  background: var(--system-blue);
+  color: white;
+  border: none;
+  border-radius: 20px;
+  padding: 10px 20px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.ios-btn-primary:active {
+  opacity: 0.7;
+}
+
+/* Scrollbar styles */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--system-gray);
+  border-radius: 10px;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
