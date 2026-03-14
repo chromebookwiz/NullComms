@@ -39,6 +39,29 @@ export const StorageService = {
   },
 
   /**
+   * Load a draft for a specific chat.
+   */
+  async getDraft(chatId) {
+    return (await get(`draft_${chatId}`)) || '';
+  },
+
+  /**
+   * Save a recently used room.
+   */
+  async saveRecentRoom(room) {
+    const existingRooms = await get('recent_rooms') || [];
+    const nextRooms = [room, ...existingRooms.filter((existingRoom) => existingRoom.id !== room.id)].slice(0, 8);
+    await set('recent_rooms', nextRooms);
+  },
+
+  /**
+   * Get recently used rooms.
+   */
+  async getRecentRooms() {
+    return (await get('recent_rooms')) || [];
+  },
+
+  /**
    * Clear all local data
    */
   async clearAll() {

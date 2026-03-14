@@ -8,8 +8,8 @@ export const PGPService = {
    */
   async generateKeyPair(name, email) {
     const { privateKey, publicKey, revokationCertificate } = await openpgp.generateKey({
-      type: 'rsa',
-      rsaBits: 4096,
+      type: 'ecc', // ECC is much faster than RSA 4096
+      curve: 'curve25519',
       userIDs: [{ name, email }],
     });
     return { privateKey, publicKey, revokationCertificate };

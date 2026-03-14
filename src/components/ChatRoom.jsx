@@ -1,14 +1,51 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronLeft, Send, Image as ImageIcon, Video, Mic, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, Send, Image as ImageIcon, ShieldCheck, Phone } from 'lucide-react';
 import { useMessages } from '../hooks/useMessages';
+import { P2PService } from '../services/p2p.service';
+import { StorageService } from '../services/storage.service';
 import { MediaUtils } from '../utils/media';
 
-function ChatRoom({ identity, roomId, onBack }) {
+function ChatRoom({ identity, roomId, onBack, onStartCall }) {
   const { messages, sendMessage } = useMessages(roomId, identity);
   const [input, setInput] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [typingUsers, setTypingUsers] = useState({});
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    P2PService.listenTyping(roomId, (username, isTyping) => {
+      if (username !== identity.username) {
+        setTypingUsers(prev => ({ ...prev, [username]: isTyping }));
+      }
+    });
+  }, [roomId, identity]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadDraft() {
+      const savedDraft = await StorageService.getDraft(roomId);
+
+      if (!cancelled && savedDraft) {
+        setInput(savedDraft);
+      }
+    }
+
+    loadDraft();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId]);
+
+  const handleInputChange = (e) => {
+    const nextValue = e.target.value;
+
+    setInput(nextValue);
+    StorageService.saveDraft(roomId, nextValue);
+    P2PService.setTyping(roomId, identity.username, nextValue.length > 0);
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -23,6 +60,8 @@ function ChatRoom({ identity, roomId, onBack }) {
     if (!input.trim()) return;
     sendMessage(input);
     setInput('');
+    StorageService.saveDraft(roomId, '');
+    P2PService.setTyping(roomId, identity.username, false);
   };
 
   const handleFileChange = async (e) => {
@@ -31,13 +70,21 @@ function ChatRoom({ identity, roomId, onBack }) {
 
     setUploading(true);
     try {
-      const base64 = await MediaUtils.fileToBase64(file);
+      let data;
       const type = MediaUtils.getMediaType(file);
-      await sendMessage(null, { data: base64, type, name: file.name });
+      
+      if (type === 'image') {
+        data = await MediaUtils.compressImage(file);
+      } else {
+        data = await MediaUtils.fileToBase64(file);
+      }
+      
+      await sendMessage(null, { data, type, name: file.name });
     } catch (err) {
       console.error("Failed to send media:", err);
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -53,11 +100,19 @@ function ChatRoom({ identity, roomId, onBack }) {
             <ShieldCheck size={12} /> PGP Encrypted & Signed
           </div>
         </div>
+        <button onClick={onStartCall} style={{ border: 'none', background: 'transparent', cursor: 'pointer' }}>
+          <Phone size={24} color="var(--system-blue)" />
+        </button>
       </header>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         {messages.map((msg, i) => (
           <MessageBubble key={msg.id || i} message={msg} isMe={msg.sender === identity.username} />
+        ))}
+        {Object.entries(typingUsers).filter(([_, isTyping]) => isTyping).map(([user]) => (
+          <div key={user} style={{ fontSize: '11px', color: 'var(--text-secondary)', fontStyle: 'italic', margin: '5px 0' }}>
+            {user} is typing...
+          </div>
         ))}
         <div ref={messagesEndRef} />
       </div>
@@ -82,7 +137,7 @@ function ChatRoom({ identity, roomId, onBack }) {
             type="text" 
             placeholder="NullComms..." 
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={handleInputChange}
             style={{
               flex: 1,
               padding: '10px 15px',

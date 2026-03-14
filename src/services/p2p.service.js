@@ -1,15 +1,14 @@
 import Gun from 'gun';
 import 'gun/sea';
 
-// Initialize Gun with some public relays for better connectivity
-// In a production app, you'd want to host your own relays.
+const configuredPeers = (import.meta.env.VITE_GUN_PEERS || '')
+  .split(',')
+  .map((peer) => peer.trim())
+  .filter(Boolean);
+
+// Public relay availability changes frequently. Prefer an explicit env var.
 const gun = Gun({
-  peers: [
-    'https://gun-manhattan.herokuapp.com/gun',
-    'https://peer.wall.org:443/gun',
-    'https://gun-us-west.herokuapp.com/gun',
-    'https://gun-eu.herokuapp.com/gun'
-  ]
+  peers: configuredPeers
 });
 
 export const P2PService = {
@@ -62,6 +61,45 @@ export const P2PService = {
       gun.get('nullcomms').get('users').get(username).once((data) => {
         resolve(data);
       });
+    });
+  },
+  /**
+   * Send a signaling message for WebRTC.
+   */
+  sendSignal(roomId, data) {
+    const room = this.joinRoom(roomId);
+    room.get('signals').get(data.sender).put(data);
+  },
+
+  /**
+   * Listen for signaling messages.
+   */
+  listenSignals(roomId, callback) {
+    const room = this.joinRoom(roomId);
+    room.get('signals').map().on((data) => {
+      if (data && Date.now() - data.timestamp < 30000) { // Only recent signals
+        callback(data);
+      }
+    });
+  },
+
+  /**
+   * Set typing status.
+   */
+  setTyping(roomId, username, isTyping) {
+    const room = this.joinRoom(roomId);
+    room.get('typing').get(username).put(isTyping ? Date.now() : 0);
+  },
+
+  /**
+   * Listen for typing status.
+   */
+  listenTyping(roomId, callback) {
+    const room = this.joinRoom(roomId);
+    room.get('typing').map().on((status, username) => {
+      // If status is a timestamp within the last 3 seconds, they are typing
+      const isTyping = status && (Date.now() - status < 3000);
+      callback(username, isTyping);
     });
   }
 };

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Shield, Trash2, Moon, Sun, Palette, LogOut, Copy, Check } from 'lucide-react';
+import { ChevronLeft, Trash2, Moon, Sun, Palette, Copy, Check } from 'lucide-react';
 import { StorageService } from '../services/storage.service';
 
 function Settings({ identity, onBack, onLogout }) {

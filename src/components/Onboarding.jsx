@@ -1,3 +1,4 @@
+import React, { useState } from 'react';
 import { Mail, User, Shield, ChevronRight } from 'lucide-react';
 import { StorageService } from '../services/storage.service';
 
@@ -13,7 +14,12 @@ function Onboarding({ onComplete }) {
       setStep(2);
     } else {
       setIsGenerating(true);
-      await onComplete(username, email);
+
+      try {
+        await onComplete(username.trim(), email.trim());
+      } finally {
+        setIsGenerating(false);
+      }
     }
   };
 
