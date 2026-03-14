@@ -45,7 +45,7 @@ function Settings({ identity, onBack, onLogout }) {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Email</span>
-              <span style={{ fontWeight: '600' }}>{identity.email}</span>
+              <span style={{ fontWeight: '600' }}>{identity.email || 'Not shared'}</span>
             </div>
           </div>
         </section>

@@ -14,6 +14,15 @@ const gun = Gun({
 export const P2PService = {
   instance: gun,
 
+  getDirectRoomId(userA, userB) {
+    const peers = [userA, userB]
+      .filter(Boolean)
+      .map((value) => value.trim().toLowerCase())
+      .sort();
+
+    return `dm__${peers.join('__')}`;
+  },
+
   /**
    * Join a room (or create it)
    */
@@ -46,10 +55,32 @@ export const P2PService = {
   /**
    * Register a username
    */
-  registerUser(username, publicKey) {
+  registerUser(username, publicKey, profile = {}) {
     gun.get('nullcomms').get('users').get(username).put({
+      username,
+      email: profile.email || '',
       publicKey,
+      createdAt: profile.createdAt || Date.now(),
       lastSeen: Date.now()
+    });
+  },
+
+  /**
+   * Listen for public identity records.
+   */
+  watchUsers(callback) {
+    gun.get('nullcomms').get('users').map().on((data, username) => {
+      if (!data || !username || !data.publicKey) {
+        return;
+      }
+
+      callback({
+        username,
+        email: data.email || '',
+        publicKey: data.publicKey,
+        createdAt: data.createdAt || null,
+        lastSeen: data.lastSeen || null,
+      });
     });
   },
 

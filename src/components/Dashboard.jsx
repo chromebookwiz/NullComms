@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, MessageCircle, Settings, Users } from 'lucide-react';
+import { Plus, MessageCircle, Search, Settings, UserRound, Users } from 'lucide-react';
+import { P2PService } from '../services/p2p.service';
 import { StorageService } from '../services/storage.service';
 
 function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
   const [showJoin, setShowJoin] = useState(false);
   const [roomName, setRoomName] = useState('');
+  const [identityQuery, setIdentityQuery] = useState('');
+  const [directory, setDirectory] = useState([]);
   const [recents, setRecents] = useState([
     { id: 'global', name: 'Global Channel', type: 'group' },
     { id: 'dev-chat', name: 'Developers', type: 'group' }
@@ -34,6 +37,28 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
     };
   }, []);
 
+  useEffect(() => {
+    P2PService.watchUsers((userRecord) => {
+      if (userRecord.username === identity.username) {
+        return;
+      }
+
+      setDirectory((currentUsers) => {
+        const nextUsers = [userRecord, ...currentUsers.filter((user) => user.username !== userRecord.username)];
+        return nextUsers.sort((leftUser, rightUser) => {
+          const leftSeen = leftUser.lastSeen || 0;
+          const rightSeen = rightUser.lastSeen || 0;
+
+          if (rightSeen !== leftSeen) {
+            return rightSeen - leftSeen;
+          }
+
+          return leftUser.username.localeCompare(rightUser.username);
+        });
+      });
+    });
+  }, [identity.username]);
+
   const openRoom = async (room) => {
     await StorageService.saveRecentRoom(room);
     setRecents((currentRooms) => {
@@ -41,6 +66,17 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
       return dedupedRooms.slice(0, 8);
     });
     onSelectRoom(room.id);
+  };
+
+  const openDirectMessage = async (peer) => {
+    const room = {
+      id: P2PService.getDirectRoomId(identity.username, peer.username),
+      name: `@${peer.username}`,
+      type: 'direct',
+      peerUsername: peer.username,
+    };
+
+    await openRoom(room);
   };
 
   const handleJoin = async (e) => {
@@ -53,6 +89,16 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
       setShowJoin(false);
     }
   };
+
+  const filteredDirectory = directory.filter((user) => {
+    const query = identityQuery.trim().toLowerCase();
+
+    if (!query) {
+      return true;
+    }
+
+    return user.username.toLowerCase().includes(query);
+  });
 
   return (
     <div className="dashboard-ctrl" style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
@@ -124,11 +170,69 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
               </div>
               <div style={{ flex: 1 }}>
                 <h3 style={{ fontSize: '17px', fontWeight: '600' }}>{room.name}</h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Serverless P2P Group</p>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                  {room.type === 'direct' ? 'Direct identity chat' : 'Serverless P2P Group'}
+                </p>
               </div>
             </div>
           ))}
         </div>
+
+        <section style={{ marginTop: '28px' }}>
+          <h2 style={{ fontSize: '14px', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '15px' }}>Identity Directory</h2>
+          <div className="ios-card" style={{ marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Search size={18} color="var(--system-gray)" />
+            <input
+              type="text"
+              value={identityQuery}
+              onChange={(e) => setIdentityQuery(e.target.value)}
+              placeholder="Scan for usernames"
+              style={{
+                width: '100%',
+                border: 'none',
+                outline: 'none',
+                background: 'transparent',
+                color: 'var(--text-primary)',
+                fontSize: '15px'
+              }}
+            />
+          </div>
+          {filteredDirectory.length ? filteredDirectory.map((user) => (
+            <div
+              key={user.username}
+              className="ios-card"
+              onClick={() => openDirectMessage(user)}
+              style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '12px', cursor: 'pointer' }}
+            >
+              <div style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '14px',
+                background: 'var(--bg-primary)',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                color: 'var(--system-blue)',
+                border: '1px solid var(--glass-border)'
+              }}>
+                <UserRound size={22} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <h3 style={{ fontSize: '16px', fontWeight: '600' }}>@{user.username}</h3>
+                <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                  {user.lastSeen ? `Seen ${new Date(user.lastSeen).toLocaleString()}` : 'Identity discovered'}
+                </p>
+              </div>
+              <button className="ios-btn-primary" type="button" style={{ padding: '8px 14px' }}>
+                Message
+              </button>
+            </div>
+          )) : (
+            <div className="ios-card" style={{ color: 'var(--text-secondary)' }}>
+              No other identities discovered yet. Once other users connect through the configured relay, they will appear here.
+            </div>
+          )}
+        </section>
       </main>
 
       <nav className="ios-glass" style={{ display: 'flex', justifyContent: 'space-around', padding: '15px 10px 30px' }}>
