@@ -14,6 +14,10 @@ const gun = Gun({
 export const P2PService = {
   instance: gun,
 
+  hasConfiguredPeers() {
+    return configuredPeers.length > 0;
+  },
+
   getDirectRoomId(userA, userB) {
     const peers = [userA, userB]
       .filter(Boolean)

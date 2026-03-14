@@ -8,6 +8,7 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
   const [roomName, setRoomName] = useState('');
   const [identityQuery, setIdentityQuery] = useState('');
   const [directory, setDirectory] = useState([]);
+  const hasRelay = P2PService.hasConfiguredPeers();
   const [recents, setRecents] = useState([
     { id: 'global', name: 'Global Channel', type: 'group' },
     { id: 'dev-chat', name: 'Developers', type: 'group' }
@@ -118,6 +119,24 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
       </header>
 
       <main style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
+        <div
+          className="ios-card"
+          style={{
+            marginBottom: '20px',
+            border: `1px solid ${hasRelay ? 'rgba(52, 199, 89, 0.25)' : 'rgba(255, 159, 10, 0.25)'}`,
+            background: hasRelay ? 'rgba(52, 199, 89, 0.08)' : 'rgba(255, 159, 10, 0.08)'
+          }}
+        >
+          <p style={{ fontSize: '14px', fontWeight: '600', marginBottom: '4px' }}>
+            {hasRelay ? 'Network ready for discovery' : 'Network relay not configured'}
+          </p>
+          <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+            {hasRelay
+              ? 'Anyone on the same relay can create an identity, appear in the directory, and message other users.'
+              : 'Visitors can still create a local identity, but cross-browser discovery and messaging will not work until VITE_GUN_PEERS points to a shared relay.'}
+          </p>
+        </div>
+
         {showJoin && (
           <form onSubmit={handleJoin} className="ios-card" style={{ marginBottom: '20px', animation: 'slideDown 0.3s' }}>
             <h3 style={{ marginBottom: '10px' }}>Join or Create Room</h3>
