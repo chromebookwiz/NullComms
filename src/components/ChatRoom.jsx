@@ -14,11 +14,15 @@ function ChatRoom({ identity, roomId, onBack, onStartCall }) {
   const fileInputRef = useRef(null);
 
   useEffect(() => {
-    P2PService.listenTyping(roomId, (username, isTyping) => {
+    const unsubscribe = P2PService.listenTyping(roomId, (username, isTyping) => {
       if (username !== identity.username) {
         setTypingUsers(prev => ({ ...prev, [username]: isTyping }));
       }
     });
+
+    return () => {
+      unsubscribe?.();
+    };
   }, [roomId, identity]);
 
   useEffect(() => {
@@ -55,10 +59,10 @@ function ChatRoom({ identity, roomId, onBack, onStartCall }) {
     scrollToBottom();
   }, [messages]);
 
-  const handleSendText = (e) => {
+  const handleSendText = async (e) => {
     e.preventDefault();
     if (!input.trim()) return;
-    sendMessage(input);
+    await sendMessage(input);
     setInput('');
     StorageService.saveDraft(roomId, '');
     P2PService.setTyping(roomId, identity.username, false);

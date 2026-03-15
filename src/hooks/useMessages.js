@@ -7,7 +7,7 @@ export function useMessages(roomId, identity) {
   const [messages, setMessages] = useState([]);
 
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId) return undefined;
 
     // Load local messages first
     async function loadLocal() {
@@ -17,7 +17,7 @@ export function useMessages(roomId, identity) {
     loadLocal();
 
     // Listen for new messages
-    P2PService.listenMessages(roomId, async (msg) => {
+    const unsubscribe = P2PService.listenMessages(roomId, async (msg) => {
       // Check if message already exists
       setMessages(prev => {
         if (prev.find(m => m.id === msg.id)) return prev;
@@ -28,6 +28,10 @@ export function useMessages(roomId, identity) {
         return newMsgs;
       });
     });
+
+    return () => {
+      unsubscribe?.();
+    };
   }, [roomId]);
 
   const sendMessage = async (content, media = null) => {
@@ -46,7 +50,7 @@ export function useMessages(roomId, identity) {
       type: media ? 'media' : 'text'
     };
 
-    P2PService.sendMessage(roomId, messageObj);
+    await P2PService.sendMessage(roomId, messageObj);
   };
 
   return { messages, sendMessage };

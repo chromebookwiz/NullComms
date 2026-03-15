@@ -1,21 +1,59 @@
-import Gun from 'gun';
-import 'gun/sea';
+const JSON_HEADERS = {
+  'Content-Type': 'application/json',
+};
 
-const configuredPeers = (import.meta.env.VITE_GUN_PEERS || '')
-  .split(',')
-  .map((peer) => peer.trim())
-  .filter(Boolean);
+async function requestJson(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: {
+      ...JSON_HEADERS,
+      ...(options.headers || {}),
+    },
+  });
 
-// Public relay availability changes frequently. Prefer an explicit env var.
-const gun = Gun({
-  peers: configuredPeers
-});
+  const payload = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(payload.error || 'Network request failed.');
+  }
+
+  return payload;
+}
+
+function startPolling(task, intervalMs) {
+  let cancelled = false;
+  let timeoutId = null;
+
+  async function poll() {
+    if (cancelled) {
+      return;
+    }
+
+    try {
+      await task();
+    } catch (error) {
+      console.error('Polling error:', error);
+    } finally {
+      if (!cancelled) {
+        timeoutId = window.setTimeout(poll, intervalMs);
+      }
+    }
+  }
+
+  void poll();
+
+  return () => {
+    cancelled = true;
+
+    if (timeoutId) {
+      window.clearTimeout(timeoutId);
+    }
+  };
+}
 
 export const P2PService = {
-  instance: gun,
-
   hasConfiguredPeers() {
-    return configuredPeers.length > 0;
+    return true;
   },
 
   getDirectRoomId(userA, userB) {
@@ -27,114 +65,136 @@ export const P2PService = {
     return `dm__${peers.join('__')}`;
   },
 
-  /**
-   * Join a room (or create it)
-   */
   joinRoom(roomId) {
-    return gun.get('nullcomms').get('rooms').get(roomId);
+    return roomId;
   },
 
-  /**
-   * Send a message to a room
-   */
-  sendMessage(roomId, message) {
-    const room = this.joinRoom(roomId);
-    const msgId = Date.now().toString() + Math.random().toString(36).substring(7);
-    room.get('messages').get(msgId).put(message);
-    return msgId;
+  async sendMessage(roomId, message) {
+    const payload = await requestJson(`/api/rooms/${encodeURIComponent(roomId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+
+    return payload.id;
   },
 
-  /**
-   * Listen for messages in a room
-   */
   listenMessages(roomId, callback) {
-    const room = this.joinRoom(roomId);
-    room.get('messages').map().on((data, id) => {
-      if (data) {
-        callback({ ...data, id });
-      }
-    });
+    const seenMessageIds = new Set();
+
+    return startPolling(async () => {
+      const payload = await requestJson(`/api/rooms/${encodeURIComponent(roomId)}/messages`);
+
+      (payload.messages || []).forEach((message) => {
+        if (!message?.id || seenMessageIds.has(message.id)) {
+          return;
+        }
+
+        seenMessageIds.add(message.id);
+        callback(message);
+      });
+    }, 2500);
   },
 
-  /**
-   * Register a username
-   */
-  registerUser(username, publicKey, profile = {}) {
-    gun.get('nullcomms').get('users').get(username).put({
-      username,
-      email: profile.email || '',
-      publicKey,
-      createdAt: profile.createdAt || Date.now(),
-      lastSeen: Date.now()
-    });
-  },
-
-  /**
-   * Listen for public identity records.
-   */
-  watchUsers(callback) {
-    gun.get('nullcomms').get('users').map().on((data, username) => {
-      if (!data || !username || !data.publicKey) {
-        return;
-      }
-
-      callback({
+  async registerUser(username, publicKey, profile = {}) {
+    const payload = await requestJson('/api/identity/presence', {
+      method: 'POST',
+      body: JSON.stringify({
         username,
-        email: data.email || '',
-        publicKey: data.publicKey,
-        createdAt: data.createdAt || null,
-        lastSeen: data.lastSeen || null,
-      });
+        publicKey,
+        createdAt: profile.createdAt || Date.now(),
+        sessionId: profile.sessionId,
+        reservationToken: profile.reservationToken || '',
+      }),
+    });
+
+    return payload.presence;
+  },
+
+  async releaseUser(profile = {}, options = {}) {
+    if (!profile.username || !profile.sessionId) {
+      return;
+    }
+
+    await requestJson('/api/identity/logout', {
+      method: 'POST',
+      keepalive: Boolean(options.keepalive),
+      body: JSON.stringify({
+        username: profile.username,
+        sessionId: profile.sessionId,
+      }),
     });
   },
 
-  /**
-   * Search for a user's public key by username
-   */
+  watchUsers(callback) {
+    const previousSnapshot = new Map();
+
+    return startPolling(async () => {
+      const payload = await requestJson('/api/directory');
+
+      (payload.users || []).forEach((user) => {
+        const nextSignature = `${user.publicKey}:${user.lastSeen}`;
+
+        if (previousSnapshot.get(user.username) === nextSignature) {
+          return;
+        }
+
+        previousSnapshot.set(user.username, nextSignature);
+        callback(user);
+      });
+    }, 5000);
+  },
+
   async findUser(username) {
-    return new Promise((resolve) => {
-      gun.get('nullcomms').get('users').get(username).once((data) => {
-        resolve(data);
-      });
-    });
-  },
-  /**
-   * Send a signaling message for WebRTC.
-   */
-  sendSignal(roomId, data) {
-    const room = this.joinRoom(roomId);
-    room.get('signals').get(data.sender).put(data);
+    return requestJson(`/api/identity/check?username=${encodeURIComponent(username)}`);
   },
 
-  /**
-   * Listen for signaling messages.
-   */
+  async sendSignal(roomId, data) {
+    const payload = await requestJson(`/api/rooms/${encodeURIComponent(roomId)}/signals`, {
+      method: 'POST',
+      body: JSON.stringify({ signal: data }),
+    });
+
+    return payload.id;
+  },
+
   listenSignals(roomId, callback) {
-    const room = this.joinRoom(roomId);
-    room.get('signals').map().on((data) => {
-      if (data && Date.now() - data.timestamp < 30000) { // Only recent signals
-        callback(data);
-      }
+    const seenSignalIds = new Set();
+
+    return startPolling(async () => {
+      const payload = await requestJson(`/api/rooms/${encodeURIComponent(roomId)}/signals`);
+
+      (payload.signals || []).forEach((signal) => {
+        if (!signal?.id || seenSignalIds.has(signal.id)) {
+          return;
+        }
+
+        seenSignalIds.add(signal.id);
+        callback(signal);
+      });
+    }, 1500);
+  },
+
+  async setTyping(roomId, username, isTyping) {
+    await requestJson(`/api/rooms/${encodeURIComponent(roomId)}/typing`, {
+      method: 'POST',
+      body: JSON.stringify({ username, isTyping }),
     });
   },
 
-  /**
-   * Set typing status.
-   */
-  setTyping(roomId, username, isTyping) {
-    const room = this.joinRoom(roomId);
-    room.get('typing').get(username).put(isTyping ? Date.now() : 0);
-  },
-
-  /**
-   * Listen for typing status.
-   */
   listenTyping(roomId, callback) {
-    const room = this.joinRoom(roomId);
-    room.get('typing').map().on((status, username) => {
-      // If status is a timestamp within the last 3 seconds, they are typing
-      const isTyping = status && (Date.now() - status < 3000);
-      callback(username, isTyping);
-    });
-  }
+    let activeUsers = new Set();
+
+    return startPolling(async () => {
+      const payload = await requestJson(`/api/rooms/${encodeURIComponent(roomId)}/typing`);
+      const nextUsers = new Set(payload.usernames || []);
+      const changedUsers = new Set([...activeUsers, ...nextUsers]);
+
+      changedUsers.forEach((username) => {
+        callback(username, nextUsers.has(username));
+      });
+
+      activeUsers = nextUsers;
+    }, 1200);
+  },
 };
+

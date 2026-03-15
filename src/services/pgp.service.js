@@ -4,17 +4,14 @@ export const PGPService = {
   /**
    * Generates a new PGP key pair for a user.
    * @param {string} name - Username
-   * @param {string} email - User email
    */
-  async generateKeyPair(name, email) {
-    const userId = email ? { name, email } : { name };
-
-    const { privateKey, publicKey, revokationCertificate } = await openpgp.generateKey({
+  async generateKeyPair(name) {
+    const { privateKey, publicKey, revocationCertificate } = await openpgp.generateKey({
       type: 'ecc', // ECC is much faster than RSA 4096
       curve: 'curve25519',
-      userIDs: [userId],
+      userIDs: [{ name }],
     });
-    return { privateKey, publicKey, revokationCertificate };
+    return { privateKey, publicKey, revocationCertificate };
   },
 
   /**

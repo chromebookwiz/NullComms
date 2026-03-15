@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
-import { ChevronLeft, Trash2, Moon, Sun, Palette, Copy, Check } from 'lucide-react';
-import { StorageService } from '../services/storage.service';
+import { ChevronLeft, Trash2, Moon, Sun, Palette, Copy, Check, Mail, KeyRound, Shield } from 'lucide-react';
 
-function Settings({ identity, onBack, onLogout }) {
+function Settings({ identity, onBack, onLogout, onReserve, onDeleteAccount }) {
   const [copied, setCopied] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'system');
+  const [reserveEmail, setReserveEmail] = useState('');
+  const [reservePassword, setReservePassword] = useState('');
+  const [reserveConfirmPassword, setReserveConfirmPassword] = useState('');
+  const [reserveError, setReserveError] = useState('');
+  const [reserveSuccess, setReserveSuccess] = useState('');
+  const [isReserving, setIsReserving] = useState(false);
 
   const copyToClipboard = (text) => {
     navigator.clipboard.writeText(text);
@@ -14,8 +19,42 @@ function Settings({ identity, onBack, onLogout }) {
   };
 
   const handleDeleteAccount = async () => {
-    await StorageService.clearAll();
-    onLogout();
+    await onDeleteAccount();
+  };
+
+  const handleReserveIdentity = async (e) => {
+    e.preventDefault();
+    setReserveError('');
+    setReserveSuccess('');
+
+    if (!reserveEmail.trim()) {
+      setReserveError('Email is required to reserve an identity.');
+      return;
+    }
+
+    if (reservePassword.length < 8) {
+      setReserveError('Use at least 8 characters for the reservation password.');
+      return;
+    }
+
+    if (reservePassword !== reserveConfirmPassword) {
+      setReserveError('Passwords do not match.');
+      return;
+    }
+
+    setIsReserving(true);
+
+    try {
+      await onReserve(reserveEmail.trim(), reservePassword);
+      setReserveSuccess('Identity reserved. You can now restore it on another device with this email and password.');
+      setReserveEmail('');
+      setReservePassword('');
+      setReserveConfirmPassword('');
+    } catch (error) {
+      setReserveError(error.message || 'Failed to reserve identity.');
+    } finally {
+      setIsReserving(false);
+    }
   };
 
   const handleThemeChange = (newTheme) => {
@@ -44,9 +83,70 @@ function Settings({ identity, onBack, onLogout }) {
               <span style={{ fontWeight: '600' }}>{identity.username}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Email</span>
-              <span style={{ fontWeight: '600' }}>{identity.email || 'Not shared'}</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Persistence</span>
+              <span style={{ fontWeight: '600' }}>{identity.isReserved ? 'Reserved' : 'Local only'}</span>
             </div>
+          </div>
+        </section>
+
+        <section>
+          <h3 style={{ fontSize: '13px', color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: '10px', marginLeft: '10px' }}>Identity Backup</h3>
+          <div className="ios-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {identity.isReserved ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--system-green)' }}>
+                  <Shield size={18} />
+                  <span style={{ fontWeight: '600' }}>This identity is reserved</span>
+                </div>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                  Restore it on any device with {identity.reservedEmail || 'your reservation email'} and your password. Only the encrypted identity bundle is stored permanently.
+                </p>
+              </>
+            ) : (
+              <form onSubmit={handleReserveIdentity} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                  Reserve @{identity.username} if you want to keep it across devices. Messages and presence stay temporary.
+                </p>
+                <div style={{ position: 'relative' }}>
+                  <Mail size={18} style={{ position: 'absolute', left: '12px', top: '12px', color: 'var(--system-gray)' }} />
+                  <input
+                    type="email"
+                    value={reserveEmail}
+                    onChange={(e) => setReserveEmail(e.target.value)}
+                    placeholder="email@example.com"
+                    autoComplete="email"
+                    style={{ width: '100%', padding: '12px 12px 12px 38px', borderRadius: '10px', border: '1px solid var(--system-gray)', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}
+                  />
+                </div>
+                <div style={{ position: 'relative' }}>
+                  <KeyRound size={18} style={{ position: 'absolute', left: '12px', top: '12px', color: 'var(--system-gray)' }} />
+                  <input
+                    type="password"
+                    value={reservePassword}
+                    onChange={(e) => setReservePassword(e.target.value)}
+                    placeholder="password"
+                    autoComplete="new-password"
+                    style={{ width: '100%', padding: '12px 12px 12px 38px', borderRadius: '10px', border: '1px solid var(--system-gray)', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}
+                  />
+                </div>
+                <div style={{ position: 'relative' }}>
+                  <KeyRound size={18} style={{ position: 'absolute', left: '12px', top: '12px', color: 'var(--system-gray)' }} />
+                  <input
+                    type="password"
+                    value={reserveConfirmPassword}
+                    onChange={(e) => setReserveConfirmPassword(e.target.value)}
+                    placeholder="confirm password"
+                    autoComplete="new-password"
+                    style={{ width: '100%', padding: '12px 12px 12px 38px', borderRadius: '10px', border: '1px solid var(--system-gray)', background: 'var(--bg-primary)', color: 'var(--text-primary)' }}
+                  />
+                </div>
+                {reserveError ? <p style={{ fontSize: '12px', color: 'var(--system-red)' }}>{reserveError}</p> : null}
+                {reserveSuccess ? <p style={{ fontSize: '12px', color: 'var(--system-green)' }}>{reserveSuccess}</p> : null}
+                <button type="submit" className="ios-btn-primary" disabled={isReserving} style={{ width: '100%' }}>
+                  {isReserving ? 'Reserving...' : 'Reserve Identity'}
+                </button>
+              </form>
+            )}
           </div>
         </section>
 
@@ -127,6 +227,9 @@ function Settings({ identity, onBack, onLogout }) {
           ) : (
             <div className="ios-card" style={{ border: '1px solid var(--system-red)' }}>
               <p style={{ textAlign: 'center', marginBottom: '15px', fontWeight: '600' }}>Are you absolutely sure?</p>
+              <p style={{ textAlign: 'center', marginBottom: '15px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                This deletes the identity, clears every local key/message/draft, and removes any reserved identity record from the server.
+              </p>
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button 
                   onClick={() => setShowConfirmDelete(false)}
@@ -138,7 +241,7 @@ function Settings({ identity, onBack, onLogout }) {
                   onClick={handleDeleteAccount}
                   style={{ flex: 1, padding: '10px', borderRadius: '8px', background: 'var(--system-red)', color: 'white', border: 'none' }}
                 >
-                  Delete Everything
+                  Delete Account
                 </button>
               </div>
             </div>

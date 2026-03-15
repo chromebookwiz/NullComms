@@ -10,7 +10,7 @@ import { P2PService } from './services/p2p.service';
 import { VoiceService } from './services/voice.service';
 
 function App() {
-  const { identity, loading, error, createIdentity } = useIdentity();
+  const { identity, loading, error, createIdentity, restoreIdentity, reserveIdentity, clearIdentity, deleteIdentity } = useIdentity();
   const [activeRoom, setActiveRoom] = useState(null);
   const [view, setView] = useState('dashboard'); // 'dashboard' or 'settings'
   
@@ -30,9 +30,9 @@ function App() {
 
   // Listen for incoming calls
   useEffect(() => {
-    if (!identity || !activeRoom) return;
+    if (!identity || !activeRoom) return undefined;
 
-    P2PService.listenSignals(activeRoom, (data) => {
+    const unsubscribe = P2PService.listenSignals(activeRoom, (data) => {
       const isIncomingOffer = data.type === 'offer';
       const isForMe = !data.target || data.target === identity.username;
       const isFromSomeoneElse = data.sender && data.sender !== identity.username;
@@ -41,6 +41,10 @@ function App() {
         setIncomingCall(data);
       }
     });
+
+    return () => {
+      unsubscribe?.();
+    };
   }, [identity, activeRoom]);
 
   const handleStartCall = async () => {
@@ -110,7 +114,7 @@ function App() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <Onboarding onComplete={createIdentity} />
+            <Onboarding onComplete={createIdentity} onRestore={restoreIdentity} />
           </motion.div>
         ) : !activeRoom ? (
           <motion.div
@@ -130,7 +134,9 @@ function App() {
               <Settings 
                 identity={identity} 
                 onBack={() => setView('dashboard')}
-                onLogout={() => window.location.reload()}
+                onReserve={reserveIdentity}
+                onLogout={clearIdentity}
+                onDeleteAccount={deleteIdentity}
               />
             )}
           </motion.div>

@@ -8,7 +8,6 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
   const [roomName, setRoomName] = useState('');
   const [identityQuery, setIdentityQuery] = useState('');
   const [directory, setDirectory] = useState([]);
-  const hasRelay = P2PService.hasConfiguredPeers();
   const [recents, setRecents] = useState([
     { id: 'global', name: 'Global Channel', type: 'group' },
     { id: 'dev-chat', name: 'Developers', type: 'group' }
@@ -39,7 +38,7 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
   }, []);
 
   useEffect(() => {
-    P2PService.watchUsers((userRecord) => {
+    const unsubscribe = P2PService.watchUsers((userRecord) => {
       if (userRecord.username === identity.username) {
         return;
       }
@@ -58,6 +57,10 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
         });
       });
     });
+
+    return () => {
+      unsubscribe?.();
+    };
   }, [identity.username]);
 
   const openRoom = async (room) => {
@@ -123,17 +126,15 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
           className="ios-card"
           style={{
             marginBottom: '20px',
-            border: `1px solid ${hasRelay ? 'rgba(52, 199, 89, 0.25)' : 'rgba(255, 159, 10, 0.25)'}`,
-            background: hasRelay ? 'rgba(52, 199, 89, 0.08)' : 'rgba(255, 159, 10, 0.08)'
+            border: '1px solid rgba(52, 199, 89, 0.25)',
+            background: 'rgba(52, 199, 89, 0.08)'
           }}
         >
           <p style={{ fontSize: '14px', fontWeight: '600', marginBottom: '4px' }}>
-            {hasRelay ? 'Network ready for discovery' : 'Network relay not configured'}
+            Identity network is live
           </p>
           <p style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            {hasRelay
-              ? 'Anyone on the same relay can create an identity, appear in the directory, and message other users.'
-              : 'Visitors can still create a local identity, but cross-browser discovery and messaging will not work until VITE_GUN_PEERS points to a shared relay.'}
+            Online identities appear here automatically through the Vercel backend. Reserve your identity in Settings if you want to keep it across devices.
           </p>
         </div>
 
@@ -239,7 +240,7 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
               <div style={{ flex: 1 }}>
                 <h3 style={{ fontSize: '16px', fontWeight: '600' }}>@{user.username}</h3>
                 <p style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                  {user.lastSeen ? `Seen ${new Date(user.lastSeen).toLocaleString()}` : 'Identity discovered'}
+                  {user.lastSeen ? `Seen ${new Date(user.lastSeen).toLocaleString()}` : 'Online now'}
                 </p>
               </div>
               <button className="ios-btn-primary" type="button" style={{ padding: '8px 14px' }}>
@@ -248,7 +249,7 @@ function Dashboard({ identity, onSelectRoom, onOpenSettings }) {
             </div>
           )) : (
             <div className="ios-card" style={{ color: 'var(--text-secondary)' }}>
-              No other identities discovered yet. Once other users connect through the configured relay, they will appear here.
+              No other identities are online yet. Once someone else opens NullComms with a unique identity, they will appear here.
             </div>
           )}
         </section>
